@@ -49,7 +49,7 @@ def parse_key_input(raw: str) -> tuple[str | None, str | None]:
       - '482910'
       - '482 910' or '482-910'
       - 'http://192.168.1.5:8501/?key=482910'
-      - 'http://192.168.1.5:8501/?pair=739201'
+      - 'https://local-share.streamlit.app/?pair=739201'
     Returns (6_digit_key, kind) where kind is 'key', 'pair', or None.
     """
     if not raw:
@@ -57,16 +57,20 @@ def parse_key_input(raw: str) -> tuple[str | None, str | None]:
 
     text = raw.strip()
 
-    # Check if input looks like a URL or query string containing key= or pair=
+    # Check if input looks like a URL, query string, or fragment containing key= or pair=
     if "://" in text or "key=" in text or "pair=" in text:
-        parsed = urlparse(text if "://" in text else f"http://local/{text.lstrip('?/')}")
-        qs = parse_qs(parsed.query)
-        for param in ("key", "pair"):
-            values = qs.get(param)
-            if values:
-                digits = re.sub(r"\D", "", values[0])
-                if len(digits) == 6:
-                    return digits, param
+        parsed = urlparse(text if "://" in text else f"http://local/{text.lstrip('?/#')}")
+        for raw_qs in (parsed.query, parsed.fragment):
+            if not raw_qs:
+                continue
+            qs = parse_qs(raw_qs.lstrip("?"))
+            for param in ("key", "pair"):
+                values = qs.get(param)
+                if values:
+                    digits = re.sub(r"\D", "", values[0])
+                    if len(digits) == 6:
+                        return digits, param
+        return None, None
 
     digits_only = re.sub(r"[\s\-]", "", text)
     if re.fullmatch(r"\d{6}", digits_only):
